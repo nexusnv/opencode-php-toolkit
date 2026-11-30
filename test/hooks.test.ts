@@ -73,6 +73,17 @@ describe("isDestructiveShell", () => {
     expect(isDestructiveShell({ command: "git commit -m 'composer update'" }, SHELL)).toBeNull();
   });
 
+  it("resolves options inside substitutions before checking them", () => {
+    expect(isDestructiveShell({ command: "echo $(bash -c 'composer update')" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "echo $(git commit -m 'phpcbf')" }, SHELL)).toBeNull();
+  });
+
+  it("keeps substitutions inside single quotes literal", () => {
+    expect(isDestructiveShell({ command: "git commit -m '$(composer update)'" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: "echo '$(rector process)'" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: `echo "$(rector process)"` }, SHELL)).not.toBeNull();
+  });
+
   it("treats unquoted shell operators as command boundaries", () => {
     expect(isDestructiveShell({ command: "composer update; echo done" }, SHELL)).not.toBeNull();
     expect(isDestructiveShell({ command: "composer update&&echo done" }, SHELL)).not.toBeNull();

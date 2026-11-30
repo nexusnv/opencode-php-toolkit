@@ -46,9 +46,13 @@ function readSubstitution(source: string, start: number): { text: string; next: 
   return { text: source.slice(start), next: source.length };
 }
 
-/** Tokens from a substitution are executed, so they are not inert message data. */
-function asSubstitutions(tokens: readonly Token[]): Token[] {
-  return tokens.map((token) => ({
+/**
+ * Executed substitutions are not inert message data, but their own options must
+ * be resolved first so nested `-c` payloads expand and literal `-m` messages stay
+ * excluded before the tokens join the enclosing command.
+ */
+function asSubstitutions(tokens: readonly Token[], depth: number): Token[] {
+  return executableTokens(tokens, depth).map((token) => ({
     value: token.value,
     kind: token.kind === "separator" ? "separator" : "substitution",
   }));
@@ -73,7 +77,7 @@ function tokenize(command: string, depth = 0): Token[] {
 
     if (ch === "$" && command[i + 1] === "(") {
       const sub = readSubstitution(command, i + 2);
-      tokens.push(...asSubstitutions(tokenize(sub.text, depth + 1)));
+      tokens.push(...asSubstitutions(tokenize(sub.text, depth + 1), depth + 1));
       i = sub.next;
       continue;
     }
@@ -83,7 +87,7 @@ function tokenize(command: string, depth = 0): Token[] {
         i++; // Unmatched backtick: consume it so the lexer always advances.
         continue;
       }
-      tokens.push(...asSubstitutions(tokenize(command.slice(i + 1, end), depth + 1)));
+      tokens.push(...asSubstitutions(tokenize(command.slice(i + 1, end), depth + 1), depth + 1));
       i = end + 1;
       continue;
     }
@@ -103,11 +107,12 @@ function tokenize(command: string, depth = 0): Token[] {
           i++;
           break;
         }
-        if (c === "$" && command[i + 1] === "(") {
+        // Single quotes make `$(...)` literal text; only double quotes expand it.
+        if (quote === '"' && c === "$" && command[i + 1] === "(") {
           const sub = readSubstitution(command, i + 2);
           const inner = tokenize(sub.text, depth + 1);
           value += inner.map((token) => token.value).join(" ");
-          substitutions.push(...asSubstitutions(inner));
+          substitutions.push(...asSubstitutions(inner, depth + 1));
           i = sub.next;
           continue;
         }
