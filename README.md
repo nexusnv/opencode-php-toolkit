@@ -91,14 +91,19 @@ opencode plugin add file:///home/leonidas/dev/nexusnv/opencode-php-toolkit
   - `php_architecture_scan` — read-only `token_get_all` structure scan; checks only explicitly configured layer boundaries and labels heuristics as hypotheses
   - `php_verify` — one normalized report for lint, composer, tests, static analysis, style and architecture; VCS-derived changed scope and test mapping; **executes project-configured tools** under session command permissions; never installs, edits or fixes
   - `php_metrics` — local usage metrics; `reset: true` clears this project's metrics, `export: true` dumps the snapshot as raw JSON (absolute project path omitted)
-- Hooks: `prompt` runs deterministic routing for PHP-context prompts, `context` adds the stable L0 engineering constitution plus one compact routing-state part, `tool.execute.before` warns on destructive `composer update` / `rector process` without `--dry-run` / `php-cs-fixer fix` without `--dry-run`.
+- Hooks: `prompt` runs deterministic routing for PHP-context prompts, `context` adds the stable L0 engineering constitution plus one compact routing-state part, `tool.execute.before` warns on destructive `composer update` / `rector process` without `--dry-run` / `php-cs-fixer fix` without `--dry-run` / `phpcbf`.
 
-The destructive-command guard inspects only shell command inputs (a raw command
-string or an object's `command` field) and ignores quoted text, so a commit
-message mentioning `rector process` does not warn. The warning goes to stderr:
-OpenCode v2's `execute.before` hook is void-only, so it cannot block the tool,
-and mutating the result in `execute.after` was rejected because it would alter
-structured tool output. The pattern set remains the four commands above;
+The destructive-command guard runs only for shell-like tools (`bash` and
+equivalent shell/exec tools); other tools' inputs are never inspected, even when
+they carry a `command` field. Within a shell command, quoted text is tokenized
+rather than stripped: quoted command words (`composer 'update'`), `-c` payloads
+(`sh -c 'composer update'`) and command substitutions (`$(composer update)`) are
+still checked, while quoted commit messages (`git commit -m 'document rector
+process usage'`) and quoted `--dry-run` options do not warn.
+
+The warning goes to stderr: OpenCode v2's `execute.before` hook is void-only, so
+it cannot block the tool, and mutating the result in `execute.after` was rejected
+because it would alter structured tool output. The pattern set remains the four commands above;
 `composer remove` and `composer reinstall` are reversible from
 `composer.json`/`composer.lock` and would add false positives.
 

@@ -1,4 +1,5 @@
 ---
+name: php-upgrade
 description: Plan PHP 8.1+ upgrade with Rector dry-run
 ---
 

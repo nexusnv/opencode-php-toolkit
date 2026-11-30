@@ -1,4 +1,5 @@
 ---
+name: php-audit
 description: Audit PHP dependencies and security
 ---
 

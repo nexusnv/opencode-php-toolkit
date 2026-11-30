@@ -1,4 +1,5 @@
 ---
+name: php-scaffold
 description: Scaffold PSR-4 PHP class + test
 ---
 

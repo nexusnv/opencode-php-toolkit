@@ -42,6 +42,14 @@ describe("parseFrontmatter", () => {
     expect(parseFrontmatter("---\n---\nBody\n")).toEqual({ front: {}, content: "Body\n" });
   });
 
+  it("ignores lines that start with --- but are not a closing delimiter", () => {
+    const body = "---\nname: Example\n--- not a delimiter\ndescription: Real\n---\nBody\n";
+    expect(parseFrontmatter(body)).toEqual({
+      front: { name: "Example", description: "Real" },
+      content: "Body\n",
+    });
+  });
+
   it("ignores multi-line YAML continuation lines by design", () => {
     const { front } = parseFrontmatter(
       "---\nname: Example\ndescription: first\n  continued second\n---\nBody\n",
@@ -53,6 +61,7 @@ describe("parseFrontmatter", () => {
 
 describe("content manifests", () => {
   it("maps every skill id to a file with name and description frontmatter", async () => {
+    expect(SKILL_IDS.length).toBeGreaterThan(0);
     for (const id of SKILL_IDS) {
       const body = await readFile(join(PKG_ROOT, "skills", id, "SKILL.md"), "utf8");
       expect(body.startsWith("---"), id).toBe(true);
@@ -62,10 +71,13 @@ describe("content manifests", () => {
     }
   });
 
-  it("maps every command definition to a file with a description", async () => {
+  it("maps every command definition to a file with name and description frontmatter", async () => {
+    expect(COMMAND_DEFS.length).toBeGreaterThan(0);
     for (const definition of COMMAND_DEFS) {
       const body = await readFile(join(PKG_ROOT, definition.file), "utf8");
+      expect(body.startsWith("---"), definition.name).toBe(true);
       const { front } = parseFrontmatter(body);
+      expect(front.name, definition.name).toBeTruthy();
       expect(front.description, definition.name).toBeTruthy();
     }
   });

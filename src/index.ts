@@ -666,7 +666,10 @@ export default Plugin.define({
       track(await ctx.session.hook("generate", () => {}));
       track(
         await ctx.tool.hook("execute.before", (event) => {
-          const hit = isDestructiveShell((event as { input?: unknown }).input);
+          const hit = isDestructiveShell(
+            (event as { input?: unknown }).input,
+            (event as { tool?: string }).tool ?? "",
+          );
           if (hit) {
             console.error(
               `[php-toolkit] caution: destructive pattern (${hit}) in tool "${(event as { tool?: string }).tool}". Prefer dry-run first: rector --dry-run, php-cs-fixer --dry-run, composer update --dry-run equivalent review.`,

@@ -13,9 +13,11 @@ export function parseFrontmatter(body) {
     if (!body.startsWith("---"))
         return { front: {}, content: body };
     const text = body.replace(/\r\n/g, "\n");
-    const end = text.indexOf("\n---", 3);
-    if (end === -1)
+    // A delimiter is a whole line: `---` must be followed by a newline or EOF.
+    const closing = /\n---(?=\n|$)/.exec(text);
+    if (!closing)
         return { front: {}, content: body };
+    const end = closing.index;
     const raw = text.slice(3, end).trim();
     const content = text.slice(end + 4).replace(/^\n/, "");
     const front = {};

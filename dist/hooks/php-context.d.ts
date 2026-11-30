@@ -1,8 +1,10 @@
 export declare const PHP_TRIGGER: RegExp;
+/** Whether a hook's tool name is a shell tool whose command input should be checked. */
+export declare function isShellTool(tool: string): boolean;
 /**
- * Only shell command inputs are inspected: a raw command string or an object's
- * `command` field. Other fields (commit messages, prompts, file contents) and
- * quoted text are deliberately ignored so prose mentioning a destructive tool
- * does not warn.
+ * Warns about destructive commands only for shell-like tools. Tokens are
+ * inspected rather than raw text: quoted command words, `-c` payloads and
+ * substitutions stay meaningful, while quoted prose and message arguments are
+ * inert.
  */
-export declare function isDestructiveShell(input: unknown): string | null;
+export declare function isDestructiveShell(input: unknown, tool: string): string | null;

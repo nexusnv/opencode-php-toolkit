@@ -1,4 +1,5 @@
 ---
+name: php-fix-style
 description: Fix PHP code style (dry-run first)
 ---
 

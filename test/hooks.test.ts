@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PHP_TRIGGER, isDestructiveShell } from "../src/hooks/php-context.js";
+import { PHP_TRIGGER, isDestructiveShell, isShellTool } from "../src/hooks/php-context.js";
+
+const SHELL = "bash";
 
 describe("PHP_TRIGGER", () => {
   it("matches PHP ecosystem mentions", () => {
@@ -12,37 +14,64 @@ describe("PHP_TRIGGER", () => {
   });
 });
 
+describe("isShellTool", () => {
+  it("accepts shell-like tool names only", () => {
+    expect(isShellTool("bash")).toBe(true);
+    expect(isShellTool("BASH")).toBe(true);
+    expect(isShellTool("my/shell")).toBe(true);
+    expect(isShellTool("read")).toBe(false);
+    expect(isShellTool("php_lint")).toBe(false);
+  });
+});
+
 describe("isDestructiveShell", () => {
   it("flags destructive composer and tool invocations", () => {
-    expect(isDestructiveShell({ command: "composer update" })).not.toBeNull();
-    expect(isDestructiveShell({ command: "vendor/bin/rector process src" })).not.toBeNull();
-    expect(isDestructiveShell({ command: "php-cs-fixer fix src" })).not.toBeNull();
-    expect(isDestructiveShell("phpcbf src/")).not.toBeNull();
+    expect(isDestructiveShell({ command: "composer update" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "vendor/bin/rector process src" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "php-cs-fixer fix src" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "vendor/bin/php-cs-fixer fix src" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell("phpcbf src/", SHELL)).not.toBeNull();
   });
 
-  it("allows dry-run forms", () => {
-    expect(isDestructiveShell({ command: "vendor/bin/rector process src --dry-run" })).toBeNull();
-    expect(isDestructiveShell({ command: "php-cs-fixer fix src --dry-run --diff" })).toBeNull();
+  it("allows dry-run forms, including quoted options", () => {
+    expect(isDestructiveShell({ command: "vendor/bin/rector process src --dry-run" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: "php-cs-fixer fix src --dry-run --diff" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: "rector process '--dry-run'" }, SHELL)).toBeNull();
   });
 
   it("does not flag benign mentions", () => {
-    expect(isDestructiveShell({ command: "cat composer.lock" })).toBeNull();
-    expect(isDestructiveShell({ command: "git commit -m 'document rector usage'" })).toBeNull();
+    expect(isDestructiveShell({ command: "cat composer.lock" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: "git commit -m 'document rector process usage'" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: `git commit -m "php-cs-fixer fix src"` }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: "git commit -m 'phpcbf'" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ command: `echo "composer update"` }, SHELL)).toBeNull();
   });
 
   it("flags a raw command string", () => {
-    expect(isDestructiveShell("composer update")).not.toBeNull();
+    expect(isDestructiveShell("composer update", SHELL)).not.toBeNull();
   });
 
   it("ignores non-command fields and non-shell input shapes", () => {
-    expect(isDestructiveShell({ message: "docs: describe rector process usage" })).toBeNull();
-    expect(isDestructiveShell({ prompt: "please run composer update", file: "rector.php" })).toBeNull();
-    expect(isDestructiveShell(["composer update"])).toBeNull();
-    expect(isDestructiveShell(42)).toBeNull();
+    expect(isDestructiveShell({ message: "docs: describe rector process usage" }, SHELL)).toBeNull();
+    expect(isDestructiveShell({ prompt: "please run composer update", file: "rector.php" }, SHELL)).toBeNull();
+    expect(isDestructiveShell(["composer update"], SHELL)).toBeNull();
+    expect(isDestructiveShell(42, SHELL)).toBeNull();
   });
 
-  it("ignores destructive names inside quoted commit messages", () => {
-    expect(isDestructiveShell({ command: "git commit -m 'docs: describe rector process usage'" })).toBeNull();
-    expect(isDestructiveShell({ command: `git commit -m "php-cs-fixer fix src"` })).toBeNull();
+  it("keeps quoted command words, -c payloads and substitutions meaningful", () => {
+    expect(isDestructiveShell({ command: "composer 'update'" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: `sh -c 'composer update'` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: `sh -c "phpcbf src"` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "$(composer update)" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "echo $(composer update)" }, SHELL)).not.toBeNull();
+  });
+
+  it("only inspects shell-like tools", () => {
+    const payload = { command: "composer update" };
+    expect(isDestructiveShell(payload, "bash")).not.toBeNull();
+    expect(isDestructiveShell(payload, "shell")).not.toBeNull();
+    expect(isDestructiveShell(payload, "read")).toBeNull();
+    expect(isDestructiveShell(payload, "php_lint")).toBeNull();
+    expect(isDestructiveShell(payload, "")).toBeNull();
   });
 });
