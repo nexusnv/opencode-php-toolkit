@@ -70,6 +70,14 @@ function tokenize(command: string, depth = 0): Token[] {
   let i = 0;
   while (i < command.length) {
     const ch = command[i];
+    // A newline ends a command, like `;`. CRLF is one boundary; an escaped
+    // newline is consumed by the word loop below and stays within the command.
+    if (ch === "\r" && command[i + 1] === "\n") i++;
+    if (command[i] === "\n" || command[i] === "\r") {
+      tokens.push({ value: "\n", kind: "separator" });
+      i++;
+      continue;
+    }
     if (/\s/.test(ch)) {
       i++;
       continue;

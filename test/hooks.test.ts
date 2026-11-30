@@ -91,6 +91,19 @@ describe("isDestructiveShell", () => {
     expect(isDestructiveShell({ command: "composer; update" }, SHELL)).toBeNull();
   });
 
+  it("treats newlines as command boundaries but not escaped continuations", () => {
+    const newlineCase = "rector process src\nphp-cs-fixer fix src --dry-run";
+    expect(isDestructiveShell({ command: newlineCase }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: newlineCase.replace(/\n/g, "\r\n") }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "rector process src \\\n --dry-run" }, SHELL)).toBeNull();
+  });
+
+  it("keeps boundaries inside substitutions and -c payloads", () => {
+    expect(isDestructiveShell({ command: `echo "$(rector process && php-cs-fixer fix --dry-run)"` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: `bash -c 'rector process && php-cs-fixer fix --dry-run'` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: `rector process --dry-run "$(composer update)"` }, SHELL)).not.toBeNull();
+  });
+
   it("does not let a later command's --dry-run suppress an earlier warning", () => {
     expect(isDestructiveShell({ command: "rector process src && php-cs-fixer fix src --dry-run" }, SHELL)).not.toBeNull();
     expect(isDestructiveShell({ command: "rector process src --dry-run && php-cs-fixer fix src" }, SHELL)).not.toBeNull();
