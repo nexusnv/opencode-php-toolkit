@@ -1,4 +1,5 @@
 ---
+name: php-test
 description: Run and improve PHP tests (PHPUnit/Pest)
 ---
 

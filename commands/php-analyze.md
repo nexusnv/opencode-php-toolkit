@@ -1,4 +1,5 @@
 ---
+name: php-analyze
 description: Run PHP static analysis guidance (PHPStan/Psalm)
 ---
 

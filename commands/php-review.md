@@ -1,4 +1,5 @@
 ---
+name: php-review
 description: Review PHP code for correctness, security, and style
 ---
 

@@ -1,4 +1,5 @@
 ---
+name: php-toolkit-status
 description: Show PHP toolkit profile, routing and diagnostics
 ---
 

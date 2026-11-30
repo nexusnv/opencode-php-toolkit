@@ -1,4 +1,5 @@
 ---
+name: php-architect
 description: Explore a significant PHP architecture decision and wait for approval
 ---
 
