@@ -5,6 +5,7 @@ const SHELL_TOOLS = new Set(["bash", "shell", "exec", "execute"]);
 const DATA_OPTIONS = new Set(["-m", "--message", "--title", "--body"]);
 /** Options whose value is itself a shell command, e.g. `sh -c 'composer update'`. */
 const COMMAND_OPTIONS = new Set(["-c", "-lc", "-xc", "--command"]);
+const OPERATORS = new Set([";", "&", "|", "(", ")"]);
 const DESTRUCTIVE = [
     { label: "composer update", words: ["composer", "update"], suppressedByDryRun: false },
     { label: "rector process without --dry-run", words: ["rector", "process"], suppressedByDryRun: true },
@@ -26,10 +27,18 @@ function readSubstitution(source, start) {
     }
     return { text: source.slice(start), next: source.length };
 }
+/** Tokens from a substitution are executed, so they are not inert message data. */
+function asSubstitutions(tokens) {
+    return tokens.map((token) => ({
+        value: token.value,
+        kind: token.kind === "separator" ? "separator" : "substitution",
+    }));
+}
 /**
  * Minimal shell lexer. Quotes are removed but their contents are kept as one
- * word, so quoted command words and `-c` payloads stay meaningful while quoted
- * prose cannot form a multi-word command sequence. Substitutions are expanded.
+ * word, so quoted prose cannot form a multi-word command sequence. Executed
+ * substitutions are kept as separate tokens, and unquoted operators become
+ * separators so one command cannot suppress another.
  */
 function tokenize(command, depth = 0) {
     if (depth > MAX_DEPTH)
@@ -44,21 +53,24 @@ function tokenize(command, depth = 0) {
         }
         if (ch === "$" && command[i + 1] === "(") {
             const sub = readSubstitution(command, i + 2);
-            tokens.push(...tokenize(sub.text, depth + 1));
+            tokens.push(...asSubstitutions(tokenize(sub.text, depth + 1)));
             i = sub.next;
             continue;
         }
         if (ch === "`") {
             const end = command.indexOf("`", i + 1);
-            if (end !== -1) {
-                tokens.push(...tokenize(command.slice(i + 1, end), depth + 1));
-                i = end + 1;
+            if (end === -1) {
+                i++; // Unmatched backtick: consume it so the lexer always advances.
                 continue;
             }
+            tokens.push(...asSubstitutions(tokenize(command.slice(i + 1, end), depth + 1)));
+            i = end + 1;
+            continue;
         }
         if (ch === "'" || ch === '"') {
             const quote = ch;
             let value = "";
+            const substitutions = [];
             i++;
             while (i < command.length) {
                 const c = command[i];
@@ -73,34 +85,37 @@ function tokenize(command, depth = 0) {
                 }
                 if (c === "$" && command[i + 1] === "(") {
                     const sub = readSubstitution(command, i + 2);
-                    value += tokenize(sub.text, depth + 1).join(" ");
+                    const inner = tokenize(sub.text, depth + 1);
+                    value += inner.map((token) => token.value).join(" ");
+                    substitutions.push(...asSubstitutions(inner));
                     i = sub.next;
                     continue;
                 }
                 value += c;
                 i++;
             }
-            tokens.push(value);
+            tokens.push({ value, kind: "word" }, ...substitutions);
+            continue;
+        }
+        if (OPERATORS.has(ch)) {
+            tokens.push({ value: ch, kind: "separator" });
+            i++;
             continue;
         }
         let value = "";
-        while (i < command.length && !/[\s'"`]/.test(command[i])) {
+        while (i < command.length && !/[\s'"`;&|()]/.test(command[i])) {
+            if (command[i] === "$" && command[i + 1] === "(")
+                break;
             if (command[i] === "\\" && i + 1 < command.length) {
                 value += command[i + 1];
                 i += 2;
-                continue;
-            }
-            if (command[i] === "$" && command[i + 1] === "(") {
-                const sub = readSubstitution(command, i + 2);
-                value += tokenize(sub.text, depth + 1).join(" ");
-                i = sub.next;
                 continue;
             }
             value += command[i];
             i++;
         }
         if (value)
-            tokens.push(value);
+            tokens.push({ value, kind: "word" });
     }
     return tokens;
 }
@@ -110,27 +125,43 @@ function executableTokens(tokens, depth = 0) {
         return [];
     const result = [];
     for (let i = 0; i < tokens.length; i++) {
-        const value = tokens[i].toLowerCase();
-        if (DATA_OPTIONS.has(value)) {
-            i++;
+        const token = tokens[i];
+        const value = token.value.toLowerCase();
+        if (token.kind !== "substitution" && DATA_OPTIONS.has(value)) {
+            const next = tokens[i + 1];
+            if (next && next.kind === "word")
+                i++; // Literal message/payload is inert.
             continue;
         }
-        if (COMMAND_OPTIONS.has(value)) {
-            if (tokens[i + 1]) {
-                result.push(...executableTokens(tokenize(tokens[i + 1], depth + 1), depth + 1));
+        if (token.kind !== "substitution" && COMMAND_OPTIONS.has(value)) {
+            const next = tokens[i + 1];
+            if (next && next.kind === "word") {
+                result.push(...executableTokens(tokenize(next.value, depth + 1), depth + 1));
+                i++;
             }
-            i++;
             continue;
         }
-        result.push(tokens[i]);
+        result.push(token);
     }
     return result;
+}
+/** Splits the token stream at shell operators so options stay with their command. */
+function splitCommands(tokens) {
+    const commands = [[]];
+    for (const token of tokens) {
+        if (token.kind === "separator")
+            commands.push([]);
+        else
+            commands[commands.length - 1].push(token);
+    }
+    return commands;
 }
 function basename(value) {
     const cut = Math.max(value.lastIndexOf("/"), value.lastIndexOf("\\"));
     return cut === -1 ? value : value.slice(cut + 1);
 }
-function matches(words, pattern) {
+function matches(tokens, pattern) {
+    const words = tokens.map((token) => basename(token.value.toLowerCase()));
     for (let i = 0; i <= words.length - pattern.words.length; i++) {
         let found = true;
         for (let j = 0; j < pattern.words.length; j++) {
@@ -159,7 +190,7 @@ export function isShellTool(tool) {
  * Warns about destructive commands only for shell-like tools. Tokens are
  * inspected rather than raw text: quoted command words, `-c` payloads and
  * substitutions stay meaningful, while quoted prose and message arguments are
- * inert.
+ * inert and each command is checked independently.
  */
 export function isDestructiveShell(input, tool) {
     if (!isShellTool(tool))
@@ -173,10 +204,11 @@ export function isDestructiveShell(input, tool) {
             commands.push(command);
     }
     for (const command of commands) {
-        const words = executableTokens(tokenize(command)).map((token) => basename(token.toLowerCase()));
-        for (const pattern of DESTRUCTIVE) {
-            if (matches(words, pattern))
-                return pattern.label;
+        for (const part of splitCommands(executableTokens(tokenize(command)))) {
+            for (const pattern of DESTRUCTIVE) {
+                if (matches(part, pattern))
+                    return pattern.label;
+            }
         }
     }
     return null;

@@ -66,6 +66,30 @@ describe("isDestructiveShell", () => {
     expect(isDestructiveShell({ command: "echo $(composer update)" }, SHELL)).not.toBeNull();
   });
 
+  it("detects substitutions inside quoted arguments and message values", () => {
+    expect(isDestructiveShell({ command: `echo "$(composer update)"` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "git commit -m $(composer update)" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: `git commit -m "$(composer update)"` }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "git commit -m 'composer update'" }, SHELL)).toBeNull();
+  });
+
+  it("treats unquoted shell operators as command boundaries", () => {
+    expect(isDestructiveShell({ command: "composer update; echo done" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "composer update&&echo done" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "composer update|grep x" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "composer; update" }, SHELL)).toBeNull();
+  });
+
+  it("does not let a later command's --dry-run suppress an earlier warning", () => {
+    expect(isDestructiveShell({ command: "rector process src && php-cs-fixer fix src --dry-run" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "rector process src --dry-run && php-cs-fixer fix src" }, SHELL)).not.toBeNull();
+  });
+
+  it("terminates on an unmatched backtick", () => {
+    expect(isDestructiveShell({ command: "composer update `unterminated" }, SHELL)).not.toBeNull();
+    expect(isDestructiveShell({ command: "`unterminated" }, SHELL)).toBeNull();
+  });
+
   it("only inspects shell-like tools", () => {
     const payload = { command: "composer update" };
     expect(isDestructiveShell(payload, "bash")).not.toBeNull();

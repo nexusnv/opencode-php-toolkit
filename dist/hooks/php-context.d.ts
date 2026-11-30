@@ -5,6 +5,6 @@ export declare function isShellTool(tool: string): boolean;
  * Warns about destructive commands only for shell-like tools. Tokens are
  * inspected rather than raw text: quoted command words, `-c` payloads and
  * substitutions stay meaningful, while quoted prose and message arguments are
- * inert.
+ * inert and each command is checked independently.
  */
 export declare function isDestructiveShell(input: unknown, tool: string): string | null;
