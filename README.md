@@ -444,8 +444,15 @@ MIT — NexusNV.
 2. Bump `version` in `package.json` and update the README install pins (npm
    version, git tag and commit example) to the new release.
 3. Commit, tag `vX.Y.Z`, push all three.
-4. `npm publish --no-provenance` (local publishes can't attest; use a
-   Trusted Publishing workflow instead if you want provenance).
+4. Publish, preferring **npm Trusted Publishing (OIDC)** from the
+   `.github/workflows/release.yml` workflow (filename on npmjs.com:
+   **`release.yml`**; it runs `npm publish`, no token; provenance automatic).
+   `git push` the tag to trigger it, or dispatch `workflow_dispatch` on
+   `main` with `ref: vX.Y.Z`. One-time npmjs.com setup on
+   `opencode-php-toolkit` → Settings → Trusted publishing → GitHub Actions:
+   org/user `nexusnv`, repo `opencode-php-toolkit`, workflow `release.yml`,
+   allow `npm publish`. Local fallback: `npm publish --no-provenance`
+   (local publishes can't attest).
 5. Fresh versions take a few minutes to appear (staged `0.0.0-stage`
    placeholder first). Machines with `min-release-age` in `~/.npmrc` won't
    `plugin add` them until that age passes — allow `0` temporarily to

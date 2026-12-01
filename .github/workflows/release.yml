@@ -1,0 +1,81 @@
+# Release workflow — paired with npm Trusted Publishing (OIDC).
+#
+# On npmjs.com: package `opencode-php-toolkit` -> Settings -> Trusted publishing
+# -> GitHub Actions -> fill in:
+#   Organization or user : nexusnv          (GitHub owner; NOT the npm username)
+#   Repository           : opencode-php-toolkit
+#   Workflow filename    : release.yml      (filename only; .yml extension; no path)
+#   Environment name     : (leave empty unless this job sets `environment:`)
+#   Allowed actions      : select "npm publish" (configs created after Sep 3,
+#                          2026 default to `npm stage publish` only)
+# `repository.url` in package.json must match github.com/nexusnv/opencode-php-toolkit.
+#
+# No NODE_AUTH_TOKEN secret is used. Provenance attestations are generated
+# automatically (public repo + public package + trusted publishing).
+# Requires npm >= 11.5.1 and Node >= 22.14.0.
+
+name: Release
+
+on:
+  # Future releases: tag a commit that contains this workflow + version X.
+  push:
+    tags: ["v*"]
+  # Backfilling / manual: dispatch on `main` with a `ref` (e.g. v0.2.0) to
+  # release a historical tag that predates this file. `job_workflow_ref`
+  # points at this workflow on main; checkout below picks the requested ref.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to publish (e.g. v0.2.0, v0.3.0, v0.4.0, main)"
+        required: true
+        default: main
+
+permissions:
+  id-token: write   # required for OIDC trusted publishing
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false   # never use caching in release builds
+      - name: install
+        run: npm ci
+        env:
+          PHP_TOOLKIT_SKIP_AGENT_COPY: "1"
+      - name: typecheck
+        run: npm run typecheck
+      - name: test
+        run: npm test
+      - name: build
+        run: npm run build
+      - name: dist/ must be in sync with src/
+        run: git diff --exit-code -- dist
+      - name: npm pack smoke test
+        run: npm pack --dry-run
+      - name: version matches the release ref
+        run: |
+          node -e '
+            const p = require("./package.json");
+            const raw = process.env.RELEASE_REF || "";
+            const ref = raw.replace(/^v/, "");
+            if (/^\d+\.\d+\.\d+/.test(ref) && ref !== p.version) {
+              console.error(`version mismatch: package.json=${p.version} but releasing ${raw}`);
+              process.exit(1);
+            }
+            console.log("publishing", p.name + "@" + p.version, "from", raw || "this commit");
+          '
+        env:
+          RELEASE_REF: ${{ inputs.ref || github.ref_name }}
+      - name: publish (npm trusted publishing; no token)
+        run: npm publish
+        # Use `npm stage publish` instead to require a maintainer to approve
+        # each package with 2FA before it goes public.
