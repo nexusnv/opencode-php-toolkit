@@ -16,11 +16,11 @@ Published package (after `npm publish`):
 // opencode.jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-php-toolkit@0.6.0"]
+  "plugins": ["opencode-php-toolkit@0.5.0"]
 }
 ```
 
-> The npm, tag and commit pins in this section point at release `0.6.0`.
+> The npm, tag and commit pins in this section point at release `0.5.0`.
 > Pinned installs do not update automatically; bump the version to upgrade.
 
 > On install, the package copies the five `agents/php-*.md` files into
@@ -37,7 +37,7 @@ as-is; always run `npm run build` before committing):
 # Latest on main
 opencode plugin add github:nexusnv/opencode-php-toolkit
 # Pinned (recommended for teams)
-opencode plugin add github:nexusnv/opencode-php-toolkit#v0.6.0
+opencode plugin add github:nexusnv/opencode-php-toolkit#v0.5.0
 ```
 
 Or per-project in `opencode.jsonc` (same spec forms, plus branch/commit):
@@ -45,7 +45,7 @@ Or per-project in `opencode.jsonc` (same spec forms, plus branch/commit):
 ```jsonc
 {
   "plugins": [
-    "github:nexusnv/opencode-php-toolkit#v0.6.0",
+    "github:nexusnv/opencode-php-toolkit#v0.5.0",
     "github:nexusnv/opencode-php-toolkit#main",
     "git+ssh://git@github.com/nexusnv/opencode-php-toolkit.git#7ce6bb3"
   ]

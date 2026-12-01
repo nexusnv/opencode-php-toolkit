@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.6.0] - 2026-11-28
+## [0.5.0] - 2026-11-28
 
 ### Added
 
@@ -25,8 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Notes
 
-This release completes roadmap phases 4 and 5 (previously planned as `0.5.0`
-and `0.6.0`). Architecture scanning stays on demand via
+This release completes roadmap phases 4 and 5 in one step (previously
+planned as separate `0.5.0` and `0.6.0` releases; shipped together at
+`0.5.0`, no version skipped). Architecture scanning stays on demand via
 `architectureScan: "tool"`; `"auto"` adds count-only Design summaries and
 `"off"` removes the tool. `php-toolkit.json` `verification.composerScripts`
 mappings are opt-in: mapped scripts run whole-project, execute project code,
