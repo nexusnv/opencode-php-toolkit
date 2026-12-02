@@ -56,7 +56,7 @@ Current plans:
 | Phase 2 — Pattern Library and Architecture Behavior | Created | `docs/superpowers/plans/2026-11-04-reactive-engineering-phase-2-pattern-library.md` |
 | Phase 3 — Verification | Created | `docs/superpowers/plans/2026-11-04-reactive-engineering-phase-3-verification.md` |
 | Phase 4 — Architect Surface and Diagnostics | Created | `docs/superpowers/plans/2026-11-23-php-architect-workflows.md` |
-| Phase 5 — Architecture Scanner | Not created | `docs/superpowers/plans/2026-11-04-reactive-engineering-phase-5-scanner.md` |
+| Phase 5 — Architecture Scanner | Created | `docs/superpowers/plans/2026-11-23-php-architecture-scanner.md` |
 | Phase 6 — Drift Detection and Feedback | Deferred | `docs/superpowers/plans/2026-11-04-reactive-engineering-phase-6-drift.md` |
 | Phase 7 — Advanced Routing | Deferred | `docs/superpowers/plans/2026-11-04-reactive-engineering-phase-7-advanced-routing.md` |
 
@@ -69,9 +69,8 @@ Release numbers are planning targets, not a commitment to publish all of them.
 | `0.2.0` | Phase 1 Foundation | Reactive routing exists; default is silent, risk-based and bypassable; existing IDs remain valid |
 | `0.3.0` | Phase 2 Pattern Library | Pattern guidance is attached only when a real design problem exists |
 | `0.4.0` | Phase 3 Verification | Build/Design/Test work gets evidence-backed completion checks |
-| `0.5.0` | Phase 4 Architect Surface | Optional design-first workflow and richer diagnostics |
-| `0.6.0` | Phase 5 Scanner | On-demand, advisory structure scanner and configured boundaries |
-| `0.7.0` | Phase 6 Drift Feedback | Opt-in, quiet feedback after boundary-relevant edits |
+| `0.5.0` | Phases 4 + 5 | Architect surface + scanner shipped together; no version skipped |
+| `0.6.0` | Phase 6 Drift Feedback | Opt-in, quiet feedback after boundary-relevant edits |
 | `1.0.0` or later | Phase 7 Advanced Routing | Optional LLM-assisted classification, sibling-toolkit shared contract |
 
 The first public behavior change ships in `0.2.0`. README and CHANGELOG must explicitly call out the new automatic attachment behavior, the `autoSkills: "off"` escape hatch and the silent default.
@@ -213,7 +212,7 @@ Exit gate:
 - [x] Build/Design/Test tasks receive the completion reminder.
 - [x] Evaluation shows improved completion reporting.
 
-### Phase 4 — Architect Surface and Diagnostics (`0.5.0`)
+### Phase 4 — Architect Surface and Diagnostics (`0.5.0`, shipped with Phase 5)
 
 Deliverables:
 
@@ -231,7 +230,7 @@ Exit gate:
 - [x] Status output reflects routing and verification state.
 - [x] No additional specialist agents are introduced.
 
-### Phase 5 — Architecture Scanner (`0.6.0`)
+### Phase 5 — Architecture Scanner (`0.5.0`, shipped with Phase 4)
 
 Deliverables:
 
@@ -250,7 +249,7 @@ Exit gate:
 - [x] Scanner is read-only, bounded by `maxFiles` and timeout.
 - [x] Auto mode is opt-in; default remains on-demand.
 
-### Phase 6 — Drift Detection and Feedback (`0.7.0` or experimental)
+### Phase 6 — Drift Detection and Feedback (`0.6.0` or experimental)
 
 Deliverables:
 
